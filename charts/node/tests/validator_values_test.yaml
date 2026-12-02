@@ -1,0 +1,117 @@
+suite: Validator workload values
+values:
+  - values/isolated-validator.yaml
+templates:
+  - node-statefulset.yaml
+  - engine-statefulset.yaml
+  - cli-deployment.yaml
+  - engine-cm.yaml
+  - shared-secret.yaml
+  - hook-rbac.yaml
+tests:
+  - it: keeps the node account key out of the node and leaves session keys to RPC rotation
+    templates: [node-statefulset.yaml]
+    set:
+      node.chainData.snapshot.enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.initContainers
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: keys
+            secret:
+              secretName: node-identity
+              items: [{key: node-key, path: node_key_file}]
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.requiredDuringSchedulingIgnoredDuringExecution[0].namespaceSelector.matchLabels
+          value: {example.org/workload: validator}
+  - it: puts the engine and CLI with the node in their own namespace
+    templates: [engine-statefulset.yaml, cli-deployment.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.podAffinity.requiredDuringSchedulingIgnoredDuringExecution
+          value:
+            - topologyKey: kubernetes.io/hostname
+              labelSelector:
+                matchLabels: {chainflip.io/unit: chainflip-node}
+      - equal:
+          path: spec.template.spec.nodeSelector
+          value: {example.org/workload: validator}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: settings
+            secret:
+              secretName: engine-settings
+              items: [{key: Settings.toml, path: Settings.toml}]
+  - it: stages the engine without dropping its data claim and projects the requested keys
+    templates: [engine-statefulset.yaml]
+    asserts:
+      - equal: {path: spec.replicas, value: 0}
+      - exists: {path: spec.volumeClaimTemplates}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: keys
+            secret:
+              secretName: engine-keys
+              items:
+                - {key: signing-key, path: signing_key_file}
+                - {key: node-key, path: node_key_file}
+                - {key: ethereum-key, path: ethereum_key_file}
+  - it: gives the CLI only its selected key files and resources
+    templates: [cli-deployment.yaml]
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].resources.requests
+          value: {cpu: 10m, memory: 32Mi}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: keys
+            secret:
+              secretName: engine-keys
+              items: [{key: signing-key, path: signing_key_file}]
+  - it: applies workload security settings and supplies writable temporary storage
+    templates: [node-statefulset.yaml, engine-statefulset.yaml, cli-deployment.yaml]
+    asserts:
+      - equal: {path: spec.template.spec.automountServiceAccountToken, value: false}
+      - equal: {path: "spec.template.spec.containers[0].securityContext.readOnlyRootFilesystem", value: true}
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: tmp, mountPath: /tmp}
+  - it: leaves externally managed configuration and credentials alone
+    templates: [engine-cm.yaml, shared-secret.yaml, hook-rbac.yaml]
+    asserts:
+      - hasDocuments: {count: 0}
+  - it: rejects two engines using one identity
+    templates: [engine-statefulset.yaml]
+    set: {engine.replicas: 2}
+    asserts:
+      - failedTemplate: {errorMessage: engine.replicas must be 0 or 1 for a validator identity.}
+  - it: rejects using the engine Secret for the separate node identity
+    templates: [node-statefulset.yaml]
+    set: {node.keys.existingSecret: engine-keys}
+    asserts:
+      - failedTemplate: {errorMessage: "node.keys.existingSecret requires role validator, a different common.keys.existingSecret, and generateKeysOnStart=false."}
+  - it: rejects generated keys when using a separate node identity
+    templates: [node-statefulset.yaml]
+    set: {common.keys.generateKeysOnStart: true}
+    asserts:
+      - failedTemplate: {errorMessage: "node.keys.existingSecret requires role validator, a different common.keys.existingSecret, and generateKeysOnStart=false."}
+  - it: rejects ambiguous settings sources
+    templates: [engine-statefulset.yaml]
+    set: {engine.settings.existingConfigMap: other-settings}
+    asserts:
+      - failedTemplate: {errorMessage: Set only one of engine.settings.existingSecret and engine.settings.existingConfigMap.}
+  - it: passes the chosen RPC methods to the exposed RPC listener
+    templates: [node-statefulset.yaml]
+    set: {node.ports.rpc.methods: safe}
+    asserts:
+      - contains: {path: "spec.template.spec.containers[0].args", content: --rpc-methods=safe}
+  - it: rejects an invalid RPC method policy
+    templates: [node-statefulset.yaml]
+    set: {node.ports.rpc.methods: saf}
+    asserts:
+      - failedTemplate: {errorMessage: "node.ports.rpc.methods must be safe, unsafe or auto."}

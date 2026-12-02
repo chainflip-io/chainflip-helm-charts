@@ -1,0 +1,52 @@
+common:
+  keys:
+    existingSecret: engine-keys
+  automountServiceAccountToken: false
+  containerSecurityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+
+node:
+  keys:
+    existingSecret: node-identity
+  nodeSelector: &workers
+    example.org/workload: validator
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          namespaceSelector:
+            matchLabels:
+              example.org/workload: validator
+          labelSelector:
+            matchLabels:
+              chainflip.io/unit: chainflip-node
+
+engine:
+  replicas: 0
+  settings:
+    existingSecret: engine-settings
+  nodeSelector: *workers
+  affinity: &withNode
+    podAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: kubernetes.io/hostname
+          labelSelector:
+            matchLabels:
+              chainflip.io/unit: chainflip-node
+  keyItems:
+    - {key: signing-key, path: signing_key_file}
+    - {key: node-key, path: node_key_file}
+    - {key: ethereum-key, path: ethereum_key_file}
+
+cli:
+  nodeSelector: *workers
+  affinity: *withNode
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+  keyItems:
+    - {key: signing-key, path: signing_key_file}

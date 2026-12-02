@@ -16,18 +16,29 @@ spec:
       labels:
         {{- include "chainflip-cli.selectorLabels" . | nindent 8 }}
     spec:
-      securityContext:
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+      {{- with .Values.cli.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.cli.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- include "node.workloadPodSecurity" . | nindent 6 }}
       containers:
         - name: chainflip-cli
           image: "{{ include "chainflip-cli.image" . }}"
+          {{- include "node.containerSecurity" . | nindent 10 }}
           imagePullPolicy: IfNotPresent
           command:
             - sleep
             - "infinity"
+          {{- with .Values.cli.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: settings
               mountPath: {{ .Values.common.basePath }}/config
               readOnly: true
@@ -35,17 +46,24 @@ spec:
               name: keys
               readOnly: true
       volumes:
+        {{- if (.Values.common.containerSecurityContext | default dict).readOnlyRootFilesystem }}
+        - name: tmp
+          emptyDir: {}
+        {{- end }}
         - name: settings
-          configMap:
-            name: {{ .Values.engine.settings.existingConfigMap | default (include "chainflip-engine.fullname" .) }}
+          {{- include "chainflip-engine.settingsVolume" . | nindent 10 }}
         - name: keys
           secret:
             secretName: {{ .Values.common.keys.existingSecret | default (include "node.fullname" .) }}
             items:
+              {{- with .Values.cli.keyItems }}
+              {{- toYaml . | nindent 14 }}
+              {{- else }}
               - key: signing-key
                 path: {{ .Values.common.keys.signingKeyFileName }}
               - key: node-key
                 path: {{ .Values.common.keys.nodeKeyFileName }}
               - key: ethereum-key
                 path: {{ .Values.common.keys.ethereumKeyFileName }}
+              {{- end }}
 {{- end }}
