@@ -16,6 +16,10 @@ spec:
       labels:
         {{- include "chainflip-cli.selectorLabels" . | nindent 8 }}
     spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.cli.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
