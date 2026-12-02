@@ -1,4 +1,4 @@
-{{- if and (eq .Values.common.role "validator") (eq .Values.engine.settings.existingConfigMap "") }}
+{{- if and (eq .Values.common.role "validator") (not .Values.engine.settings.existingSecret) (eq .Values.engine.settings.existingConfigMap "") }}
 {{- $node_endpoint := printf "ws://%s:%s" (include "chainflip-node.fullname" .) (.Values.node.ports.rpc.port | toString) -}}
 apiVersion: v1
 kind: ConfigMap

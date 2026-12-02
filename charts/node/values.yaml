@@ -15,6 +15,21 @@ common:
   # -- root path for the chainflip configuration
   basePath: /etc/chainflip
 
+  # -- Kubernetes security context for node, engine and CLI pods.
+  podSecurityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+
+  # -- Security context for built-in workload containers. A read-only root gets a writable /tmp.
+  containerSecurityContext: {}
+
+  # -- Alpine image for the snapshot downloader and engine port check.
+  initImage: alpine:3
+
+  # -- Set on workload pods when specified.
+  automountServiceAccountToken: null
+
   # -- default path for validator keys
   keys:
     # -- use the chainflip-cli to inject all keys on start
@@ -66,6 +81,10 @@ network:
 
 # -- chainflip-node configuration
 node:
+  keys:
+    # -- Validator-only P2P Secret (node-key). Use with a separate common.keys.existingSecret
+    # for the engine/CLI and rotate session keys through the node RPC.
+    existingSecret: ""
   # -- override the default value of the node pod
   fullnameOverride: ""
 
@@ -141,6 +160,9 @@ node:
 
       # -- chainflip-node rpc port
       port: "9944"
+
+      # -- RPC methods when exposing RPC (auto, safe or unsafe). Keep unsafe RPC private.
+      methods: unsafe
 
       # -- expose chainflip-node rpc port
       expose: true
@@ -318,6 +340,11 @@ node:
   syncMode: "full" # warp, full, light-rpc (using full default for snapshot compatibility)
 # -- chainflip-engine configuration
 engine:
+  # -- Stage an engine at zero replicas or run one validator identity.
+  replicas: 1
+
+  # -- Kubernetes Secret items to mount instead of the default engine key files.
+  keyItems: []
   # -- override the default value of the engine pod
   fullnameOverride: ""
 
@@ -428,6 +455,9 @@ engine:
 
   # -- chainflip-engine Settings.toml configuration
   settings:
+    # -- Existing Secret containing Settings.toml for the engine and CLI.
+    existingSecret: ""
+
     # -- existing configMap with Settings.toml
     existingConfigMap: ""
 
@@ -626,6 +656,14 @@ engine:
 
 # -- chainflip-cli configuration
 cli:
+  # -- Kubernetes node selector for the CLI pod.
+  nodeSelector: {}
+  # -- Kubernetes affinity for the CLI pod.
+  affinity: {}
+  # -- CLI container resource requests and limits.
+  resources: {}
+  # -- Kubernetes Secret items to mount instead of the default CLI key files.
+  keyItems: []
   # -- enable chainflip-cli
   enabled: true
 

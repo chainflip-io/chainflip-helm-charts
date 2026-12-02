@@ -153,3 +153,44 @@ chainflip-cli image
 {{- define "chainflip-cli.image" -}}
 {{ printf "%s:%s" .Values.cli.image.repository (.Values.cli.image.tag | default .Values.node.image.tag | default .Values.network.chain.name) }}
 {{- end }}
+
+{{/* Volume source shared by the engine and CLI. */}}
+{{- define "chainflip-engine.settingsVolume" -}}
+{{- if .Values.engine.settings.existingSecret }}
+{{- if .Values.engine.settings.existingConfigMap }}
+{{- fail "Set only one of engine.settings.existingSecret and engine.settings.existingConfigMap." }}
+{{- end }}
+secret:
+  secretName: {{ .Values.engine.settings.existingSecret | quote }}
+  items:
+    - key: Settings.toml
+      path: Settings.toml
+{{- else }}
+configMap:
+  name: {{ .Values.engine.settings.existingConfigMap | default (include "chainflip-engine.fullname" .) }}
+{{- end }}
+{{- end }}
+
+{{- define "node.workloadPodSecurity" -}}
+{{- $mount := .Values.common.automountServiceAccountToken -}}
+{{- if ne (kindOf $mount) "invalid" -}}
+{{- if not (kindIs "bool" $mount) }}{{ fail "common.automountServiceAccountToken must be a boolean or null." }}{{ end -}}
+automountServiceAccountToken: {{ $mount }}
+{{ end -}}
+securityContext:
+  {{- toYaml (mergeOverwrite (dict "runAsUser" 1000 "runAsGroup" 1000 "fsGroup" 1000) (.Values.common.podSecurityContext | default dict)) | nindent 2 }}
+{{- end }}
+
+{{- define "node.containerSecurity" -}}
+{{- with .Values.common.containerSecurityContext }}
+securityContext:
+  {{- toYaml . | nindent 2 }}
+{{- end }}
+{{- end }}
+
+{{- define "node.tmpMount" -}}
+{{- if (.Values.common.containerSecurityContext | default dict).readOnlyRootFilesystem }}
+- name: tmp
+  mountPath: /tmp
+{{- end }}
+{{- end }}

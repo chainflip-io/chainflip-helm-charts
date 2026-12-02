@@ -46,7 +46,11 @@ Then install the chart:
 helm install validator chainflip/node -f values.yaml --namespace chainflip
 ```
 
-The helm chart will generate fresh keys for you on the first start, such that they never live anywhere but inside your node.
+With `common.keys.generateKeysOnStart: true`, the install hook creates a Kubernetes Secret. Back up the validator identity before funding it.
+
+To supply keys externally, set `common.keys.existingSecret` for the engine and CLI and `node.keys.existingSecret` for the node's separate P2P identity. Leave key generation disabled. The node mounts only `node-key` in this mode. Register its session keys with the matching CLI's `validator rotate-keys` command during onboarding. A private `Settings.toml` can be mounted through `engine.settings.existingSecret`.
+
+For one validator per worker, use one namespace per release. Set required node anti-affinity across validator namespaces and required engine and CLI affinity to the node in their own namespace. Label the namespaces to match the selector. See the [example values](charts/node/tests/values/isolated-validator.yaml) for scheduling and key file projections.
 
 Check that the pods are running:
 ```shell

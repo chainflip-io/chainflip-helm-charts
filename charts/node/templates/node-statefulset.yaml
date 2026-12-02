@@ -1,3 +1,13 @@
+{{- $rpcMethods := dig "methods" "unsafe" .Values.node.ports.rpc }}
+{{- if not (has $rpcMethods (list "safe" "unsafe" "auto")) }}
+{{- fail "node.ports.rpc.methods must be safe, unsafe or auto." }}
+{{- end }}
+{{- $nodeKeySecret := (.Values.node.keys | default dict).existingSecret }}
+{{- if $nodeKeySecret }}
+{{- if or (ne .Values.common.role "validator") .Values.common.keys.generateKeysOnStart (not .Values.common.keys.existingSecret) (eq $nodeKeySecret .Values.common.keys.existingSecret) }}
+{{- fail "node.keys.existingSecret requires role validator, a different common.keys.existingSecret, and generateKeysOnStart=false." }}
+{{- end }}
+{{- end }}
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -23,28 +33,27 @@ spec:
       imagePullSecrets:
       {{- toYaml . | nindent 8 }}
       {{- end }}
-      securityContext:
-        runAsUser: 1000
-        runAsGroup: 1000
-        fsGroup: 1000
+      {{- include "node.workloadPodSecurity" . | nindent 6 }}
+      {{- if or (not $nodeKeySecret) .Values.network.chain.chainspecUrl .Values.node.chainData.removeParitydb .Values.node.chainData.removeRocksdb (and .Values.node.chainData.snapshot.enabled (eq .Values.node.chainData.type "paritydb")) }}
       initContainers:
-        {{- if or .Values.network.chain.chainspecUrl (eq .Values.common.role "validator") .Values.common.keys.generateKeysOnStart }}
         {{- if .Values.network.chain.chainspecUrl }}
         - name: download-chainspec
           image: curlimages/curl@sha256:9a1ed35addb45476afa911696297f8e115993df459278ed036182dd2cd22b67b
+          {{- include "node.containerSecurity" . | nindent 10 }}
           command:
             - /bin/sh
             - -c
             - |
               curl -L -o {{ include "chainflip-node.chain" . }} {{ .Values.network.chain.chainspecUrl }}
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
-        {{- end }}
         {{- end }}
         {{- if .Values.node.chainData.removeParitydb }}
         - name: remove-paritydb
           image: curlimages/curl@sha256:9a1ed35addb45476afa911696297f8e115993df459278ed036182dd2cd22b67b
+          {{- include "node.containerSecurity" . | nindent 10 }}
           command:
             - /bin/sh
             - -c
@@ -57,12 +66,14 @@ spec:
                 echo "Paritydb directory does not exist. Skipping removal!"
               fi
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
         {{- end }}
         {{- if .Values.node.chainData.removeRocksdb }}
         - name: remove-rocksdb
           image: curlimages/curl@sha256:9a1ed35addb45476afa911696297f8e115993df459278ed036182dd2cd22b67b
+          {{- include "node.containerSecurity" . | nindent 10 }}
           command:
             - /bin/sh
             - -c
@@ -75,12 +86,14 @@ spec:
                 echo "Rocksdb directory does not exist. Skipping removal!"
               fi
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
         {{- end }}
         {{- if and .Values.node.chainData.snapshot.enabled (eq .Values.node.chainData.type "paritydb") (ne .Values.common.role "broker") (ne .Values.common.role "lp") }}
         - name: download-snapshot
-          image: alpine:3
+          image: {{ .Values.common.initImage | default "alpine:3" | quote }}
+          {{- include "node.containerSecurity" . | nindent 10 }}
           command:
             - /bin/sh
             - -c
@@ -98,15 +111,17 @@ spec:
                 echo "Snapshot extraction completed!"
               fi
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
         {{- end }}
-        {{- if eq .Values.common.role "validator" }}    
+        {{- if and (eq .Values.common.role "validator") (not $nodeKeySecret) }}
         - name: inject-keys
           image: {{ include "chainflip-node.image" . }}
           securityContext:
-            allowPrivilegeEscalation: false
+            {{- toYaml (mergeOverwrite (deepCopy (.Values.common.containerSecurityContext | default dict)) (dict "allowPrivilegeEscalation" false)) | nindent 12 }}
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
             - name: keys
@@ -132,8 +147,9 @@ spec:
         - name: inject-lp-keys
           image: {{ include "chainflip-node.image" . }}
           securityContext:
-            allowPrivilegeEscalation: false
+            {{- toYaml (mergeOverwrite (deepCopy (.Values.common.containerSecurityContext | default dict)) (dict "allowPrivilegeEscalation" false)) | nindent 12 }}
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
             - name: keys
@@ -154,8 +170,9 @@ spec:
         - name: inject-broker-keys
           image: {{ include "chainflip-node.image" . }}
           securityContext:
-            allowPrivilegeEscalation: false
+            {{- toYaml (mergeOverwrite (deepCopy (.Values.common.containerSecurityContext | default dict)) (dict "allowPrivilegeEscalation" false)) | nindent 12 }}
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
             - name: keys
@@ -172,9 +189,11 @@ spec:
                 --suri "0x$(cat {{ .Values.common.keys.keysPath }}/broker/{{ .Values.common.keys.signingKeyFileName }})" \
                 --base-path {{ .Values.common.basePath }}
         {{- end }}
+      {{- end }}
       containers:
         - name: chainflip-node
           image: "{{ include "chainflip-node.image" . }}"
+          {{- include "node.containerSecurity" . | nindent 10 }}
           imagePullPolicy: {{ .Values.node.image.pullPolicy }}
           command:
             - /usr/local/bin/chainflip-node
@@ -226,7 +245,7 @@ spec:
             {{- end }}
             {{- if .Values.node.ports.rpc.expose }}
             - --rpc-cors=all
-            - --rpc-methods=unsafe
+            - --rpc-methods={{ $rpcMethods }}
             - --unsafe-rpc-external
             {{- end }}
             {{- with .Values.node.extraArgs }}
@@ -257,6 +276,7 @@ spec:
           {{- toYaml . | nindent 12 }}
           {{- end }}
           volumeMounts:
+            {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
               mountPath: {{ .Values.common.basePath }}
         {{- if eq .Values.common.role "validator" }}
@@ -321,11 +341,19 @@ spec:
           {{- toYaml . | nindent 8 }}
       {{- end }}
       volumes:
+        {{- if (.Values.common.containerSecurityContext | default dict).readOnlyRootFilesystem }}
+        - name: tmp
+          emptyDir: {}
+        {{- end }}
         {{- if eq .Values.common.role "validator" }}
         - name: keys
           secret:
-            secretName: {{ .Values.common.keys.existingSecret | default (include "node.fullname" .) }}
+            secretName: {{ coalesce $nodeKeySecret .Values.common.keys.existingSecret (include "node.fullname" .) }}
             items:
+              {{- if $nodeKeySecret }}
+              - key: node-key
+                path: {{ .Values.common.keys.nodeKeyFileName }}
+              {{- else }}
               - key: signing-key
                 path: {{ .Values.common.keys.signingKeyFileName }}
               - key: node-key
@@ -334,6 +362,7 @@ spec:
                 path: {{ .Values.common.keys.ethereumKeyFileName }}
               - key: arbitrum-key
                 path: {{ .Values.common.keys.arbitrumKeyFileName }}
+              {{- end }}
         {{- end }}
         {{- if or (eq .Values.common.role "lp") (eq .Values.common.role "broker") }}
         - name: keys
