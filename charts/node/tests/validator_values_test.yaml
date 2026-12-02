@@ -115,3 +115,16 @@ tests:
     set: {node.ports.rpc.methods: saf}
     asserts:
       - failedTemplate: {errorMessage: "node.ports.rpc.methods must be safe, unsafe or auto."}
+  - it: passes registry credentials to all validator workloads
+    templates: [node-statefulset.yaml, engine-statefulset.yaml, cli-deployment.yaml]
+    set:
+      imagePullSecrets: [{name: registry-credentials}]
+    asserts:
+      - equal:
+          path: spec.template.spec.imagePullSecrets
+          value: [{name: registry-credentials}]
+  - it: omits CLI registry credentials when unset
+    templates: [cli-deployment.yaml]
+    asserts:
+      - notExists:
+          path: spec.template.spec.imagePullSecrets
