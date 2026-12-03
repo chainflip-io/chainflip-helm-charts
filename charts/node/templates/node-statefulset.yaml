@@ -2,8 +2,16 @@
 {{- if not (has $rpcMethods (list "safe" "unsafe" "auto")) }}
 {{- fail "node.ports.rpc.methods must be safe, unsafe or auto." }}
 {{- end }}
-{{- $nodeKeySecret := (.Values.node.keys | default dict).existingSecret }}
-{{- if $nodeKeySecret }}
+{{- $nodeKeys := .Values.node.keys | default dict }}
+{{- $nodeKeySecret := $nodeKeys.existingSecret }}
+{{- $nodeKeyField := "node-key" }}
+{{- if $nodeKeys.useCommonSecret }}
+{{- if or $nodeKeySecret (not .Values.common.keys.existingSecret) (ne .Values.common.role "validator") .Values.common.keys.generateKeysOnStart }}
+{{- fail "node.keys.useCommonSecret requires a validator with common.keys.existingSecret, no node.keys.existingSecret and generateKeysOnStart=false." }}
+{{- end }}
+{{- $nodeKeySecret = .Values.common.keys.existingSecret }}
+{{- $nodeKeyField = "node-p2p-key" }}
+{{- else if $nodeKeySecret }}
 {{- if or (ne .Values.common.role "validator") .Values.common.keys.generateKeysOnStart (not .Values.common.keys.existingSecret) (eq $nodeKeySecret .Values.common.keys.existingSecret) }}
 {{- fail "node.keys.existingSecret requires role validator, a different common.keys.existingSecret, and generateKeysOnStart=false." }}
 {{- end }}
@@ -351,7 +359,7 @@ spec:
             secretName: {{ coalesce $nodeKeySecret .Values.common.keys.existingSecret (include "node.fullname" .) }}
             items:
               {{- if $nodeKeySecret }}
-              - key: node-key
+              - key: {{ $nodeKeyField }}
                 path: {{ .Values.common.keys.nodeKeyFileName }}
               {{- else }}
               - key: signing-key

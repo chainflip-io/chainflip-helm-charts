@@ -128,3 +128,55 @@ tests:
     asserts:
       - notExists:
           path: spec.template.spec.imagePullSecrets
+  - it: mounts selected engine keys from different Secrets
+    templates: [engine-statefulset.yaml]
+    set:
+      engine.keyItems:
+        - {key: signing-key, path: signing_key_file}
+        - {key: fee-key, path: ethereum_key_file, secretName: fee-wallet, mode: 288}
+    asserts:
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: keys
+            projected:
+              sources:
+                - secret:
+                    name: engine-keys
+                    items: [{key: signing-key, path: signing_key_file}]
+                - secret:
+                    name: fee-wallet
+                    items: [{key: fee-key, path: ethereum_key_file, mode: 288}]
+  - it: rejects two projected keys at the same path
+    templates: [engine-statefulset.yaml]
+    set:
+      engine.keyItems:
+        - {key: signing-key, path: signing_key_file}
+        - {key: other, path: signing_key_file, secretName: other-secret}
+    asserts:
+      - failedTemplate: {errorMessage: engine.keyItems paths must be unique}
+  - it: rejects an empty explicit engine secret name
+    templates: [engine-statefulset.yaml]
+    set:
+      engine.keyItems: [{key: fee-key, path: ethereum_key_file, secretName: ""}]
+    asserts:
+      - failedTemplate: {errorMessage: engine.keyItems secretName must not be empty}
+  - it: mounts just the node P2P identity from a shared runtime Secret
+    templates: [node-statefulset.yaml]
+    set:
+      node.keys: {existingSecret: "", useCommonSecret: true}
+      node.chainData.snapshot.enabled: false
+    asserts:
+      - notExists: {path: spec.template.spec.initContainers}
+      - contains:
+          path: spec.template.spec.volumes
+          content:
+            name: keys
+            secret:
+              secretName: engine-keys
+              items: [{key: node-p2p-key, path: node_key_file}]
+  - it: rejects two explicit node key sources
+    templates: [node-statefulset.yaml]
+    set: {node.keys.useCommonSecret: true}
+    asserts:
+      - failedTemplate: {errorMessage: "node.keys.useCommonSecret requires a validator with common.keys.existingSecret, no node.keys.existingSecret and generateKeysOnStart=false."}

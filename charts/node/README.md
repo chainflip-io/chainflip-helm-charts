@@ -1,6 +1,6 @@
 # node
 
-![Version: 0.21.1](https://img.shields.io/badge/Version-0.21.1-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.10.0](https://img.shields.io/badge/AppVersion-1.10.0-informational?style=flat-square)
+![Version: 0.21.2](https://img.shields.io/badge/Version-0.21.2-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.10.0](https://img.shields.io/badge/AppVersion-1.10.0-informational?style=flat-square)
 
 Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 
@@ -54,7 +54,7 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | engine.image.pullPolicy | string | `"Always"` | chainflip-engine image pull policy |
 | engine.image.repository | string | `"docker.io/chainfliplabs/chainflip-engine"` | chainflip-engine image repository |
 | engine.image.tag | string | `""` | chainflip-engine image tag |
-| engine.keyItems | list | `[]` | Kubernetes Secret items to mount instead of the default engine key files. |
+| engine.keyItems | list | `[]` | Engine key files (key, path, optional mode). Set secretName on an item to read it from another Secret in the same namespace. |
 | engine.livenessProbe.enabled | bool | `true` | enable liveness probe |
 | engine.livenessProbe.failureThreshold | int | `3` | liveness probe failure threshold |
 | engine.livenessProbe.initialDelaySeconds | int | `30` | liveness probe initial delay |
@@ -157,7 +157,7 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | network.chain | object | `{"chainspecUrl":"","name":"test"}` | chain settings |
 | network.chain.chainspecUrl | string | `""` | download the chainspec from a URL |
 | network.chain.name | string | `"test"` | chain name: (perseverance, berghain, etc.) |
-| node | object | `{"affinity":{},"chainData":{"pruning":{"blocks":256,"enabled":false,"state":256},"removeParitydb":false,"removeRocksdb":false,"snapshot":{"debug":false,"enabled":true,"retries":6},"type":"paritydb"},"extraArgs":["--name=\"Chainflip Node\""],"extraEnv":[],"extraEnvFrom":[],"fullnameOverride":"","image":{"pullPolicy":"Always","repository":"docker.io/chainfliplabs/chainflip-node","tag":""},"ingress":{"annotations":{},"enabled":false,"hosts":[],"ingressClassName":"","tls":[]},"keys":{"existingSecret":""},"legacyRpc":false,"livenessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"nodeSelector":{},"pdb":{"enabled":false,"minAvailable":1},"persistence":{"accessModes":["ReadWriteOnce"],"enabled":true,"existingClaim":"","size":"100Gi","storageClass":""},"ports":{"metrics":{"enabled":false,"expose":true,"port":9615,"service":{"annotations":{},"type":"ClusterIP"}},"p2p":{"enabled":true,"port":30333,"service":{"annotations":{},"port":30333,"type":"NodePort"}},"rpc":{"enabled":true,"expose":true,"methods":"unsafe","port":"9944","service":{"annotations":{},"port":9944,"type":"ClusterIP"}},"serviceMonitor":{"enabled":false,"interval":"","labels":{},"metricRelabelings":[],"path":"/metrics","relabelings":[],"scrapeTimeout":""}},"readinessProbe":{"enabled":true,"failureThreshold":10,"initialDelaySeconds":30,"periodSeconds":10,"successThreshold":1,"timeoutSeconds":30},"replicas":1,"resources":{},"service":{"annotations":{},"port":80,"sessionAffinity":{"enabled":false},"type":"ClusterIP"},"syncMode":"full","tolerations":[],"topologySpreadConstraints":[]}` | chainflip-node configuration |
+| node | object | `{"affinity":{},"chainData":{"pruning":{"blocks":256,"enabled":false,"state":256},"removeParitydb":false,"removeRocksdb":false,"snapshot":{"debug":false,"enabled":true,"retries":6},"type":"paritydb"},"extraArgs":["--name=\"Chainflip Node\""],"extraEnv":[],"extraEnvFrom":[],"fullnameOverride":"","image":{"pullPolicy":"Always","repository":"docker.io/chainfliplabs/chainflip-node","tag":""},"ingress":{"annotations":{},"enabled":false,"hosts":[],"ingressClassName":"","tls":[]},"keys":{"existingSecret":"","useCommonSecret":false},"legacyRpc":false,"livenessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"nodeSelector":{},"pdb":{"enabled":false,"minAvailable":1},"persistence":{"accessModes":["ReadWriteOnce"],"enabled":true,"existingClaim":"","size":"100Gi","storageClass":""},"ports":{"metrics":{"enabled":false,"expose":true,"port":9615,"service":{"annotations":{},"type":"ClusterIP"}},"p2p":{"enabled":true,"port":30333,"service":{"annotations":{},"port":30333,"type":"NodePort"}},"rpc":{"enabled":true,"expose":true,"methods":"unsafe","port":"9944","service":{"annotations":{},"port":9944,"type":"ClusterIP"}},"serviceMonitor":{"enabled":false,"interval":"","labels":{},"metricRelabelings":[],"path":"/metrics","relabelings":[],"scrapeTimeout":""}},"readinessProbe":{"enabled":true,"failureThreshold":10,"initialDelaySeconds":30,"periodSeconds":10,"successThreshold":1,"timeoutSeconds":30},"replicas":1,"resources":{},"service":{"annotations":{},"port":80,"sessionAffinity":{"enabled":false},"type":"ClusterIP"},"syncMode":"full","tolerations":[],"topologySpreadConstraints":[]}` | chainflip-node configuration |
 | node.affinity | object | `{}` | set pod affinity |
 | node.chainData | object | `{"pruning":{"blocks":256,"enabled":false,"state":256},"removeParitydb":false,"removeRocksdb":false,"snapshot":{"debug":false,"enabled":true,"retries":6},"type":"paritydb"}` | chainflip-node database settings |
 | node.chainData.pruning | object | `{"blocks":256,"enabled":false,"state":256}` | pruning settings |
@@ -180,6 +180,7 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | node.image.repository | string | `"docker.io/chainfliplabs/chainflip-node"` | chainflip-node image repository |
 | node.image.tag | string | `""` | chainflip-node image tag; default to `network.chain.name` |
 | node.keys.existingSecret | string | `""` | Validator-only P2P Secret (node-key). Use with a separate common.keys.existingSecret for the engine/CLI and rotate session keys through the node RPC. |
+| node.keys.useCommonSecret | bool | `false` | Mount only node-p2p-key from common.keys.existingSecret for the validator node. |
 | node.legacyRpc | bool | `false` | use the legacy rpc commands for the node |
 | node.livenessProbe.enabled | bool | `true` | enable liveness probe |
 | node.livenessProbe.failureThreshold | int | `3` | liveness probe failure threshold |
