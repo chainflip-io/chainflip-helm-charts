@@ -85,6 +85,8 @@ node:
     # -- Validator-only P2P Secret (node-key). Use with a separate common.keys.existingSecret
     # for the engine/CLI and rotate session keys through the node RPC.
     existingSecret: ""
+    # -- Mount only node-p2p-key from common.keys.existingSecret for the validator node.
+    useCommonSecret: false
   # -- override the default value of the node pod
   fullnameOverride: ""
 
@@ -343,7 +345,7 @@ engine:
   # -- Stage an engine at zero replicas or run one validator identity.
   replicas: 1
 
-  # -- Kubernetes Secret items to mount instead of the default engine key files.
+  # -- Engine key files (key, path, optional mode). Set secretName on an item to read it from another Secret in the same namespace.
   keyItems: []
   # -- override the default value of the engine pod
   fullnameOverride: ""

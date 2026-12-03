@@ -139,8 +139,27 @@ spec:
         - name: settings
           {{- include "chainflip-engine.settingsVolume" . | nindent 10 }}
         - name: keys
+          {{- $defaultSecret := .Values.common.keys.existingSecret | default (include "node.fullname" .) }}
+          {{- $projected := false }}
+          {{- range .Values.engine.keyItems }}
+            {{- if hasKey . "secretName" }}{{ $projected = true }}{{ end }}
+          {{- end }}
+          {{- if $projected }}
+          projected:
+            sources:
+              {{- $paths := dict }}
+              {{- range .Values.engine.keyItems }}
+              {{- $path := required "engine.keyItems requires path" .path }}
+              {{- if hasKey $paths $path }}{{ fail "engine.keyItems paths must be unique" }}{{ end }}
+              {{- $_ := set $paths $path true }}
+              - secret:
+                  name: {{ required "engine.keyItems secretName must not be empty" (dig "secretName" $defaultSecret .) | quote }}
+                  items:
+                    {{- list (omit . "secretName") | toYaml | nindent 20 }}
+              {{- end }}
+          {{- else }}
           secret:
-            secretName: {{ .Values.common.keys.existingSecret | default (include "node.fullname" . ) }}
+            secretName: {{ $defaultSecret }}
             items:
               {{- with .Values.engine.keyItems }}
               {{- toYaml . | nindent 14 }}
@@ -156,6 +175,7 @@ spec:
                 path: {{ .arbitrumKeyFileName }}
               {{- end }}
               {{- end }}
+          {{- end }}
         {{- if .Values.engine.persistence.existingClaim }}
         - name: data
           persistentVolumeClaim:
