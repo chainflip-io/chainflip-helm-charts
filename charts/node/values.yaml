@@ -598,6 +598,21 @@ engine:
       # -- AssetHub backup node http endpoint
       http_endpoint: ""
 
+  # -- The engine opens /health only after its account has the Validator role,
+  # so a new validator can wait hours for registration. Liveness starts after this succeeds.
+  startupProbe:
+    # -- enable startup probe (requires ports.healthcheck.enabled)
+    enabled: true
+
+    # -- startup probe timeout
+    timeoutSeconds: 10
+
+    # -- startup probe period
+    periodSeconds: 30
+
+    # -- startup probe failure threshold (120 x 30s = 1h before a restart)
+    failureThreshold: 120
+
   livenessProbe:
     # -- enable liveness probe
     enabled: true

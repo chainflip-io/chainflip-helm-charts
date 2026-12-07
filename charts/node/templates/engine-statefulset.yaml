@@ -83,6 +83,15 @@ spec:
             timeoutSeconds: {{ .Values.engine.readinessProbe.timeoutSeconds }}
             failureThreshold: {{ .Values.engine.readinessProbe.failureThreshold }}
           {{- end }}
+          {{- if and .Values.engine.startupProbe.enabled .Values.engine.ports.healthcheck.enabled }}
+          startupProbe:
+            httpGet:
+              port: {{ .Values.engine.ports.healthcheck.port }}
+              path: /health
+            periodSeconds: {{ .Values.engine.startupProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.engine.startupProbe.timeoutSeconds }}
+            failureThreshold: {{ .Values.engine.startupProbe.failureThreshold }}
+          {{- end }}
           {{- if .Values.engine.livenessProbe.enabled }}
           livenessProbe:
             httpGet:
