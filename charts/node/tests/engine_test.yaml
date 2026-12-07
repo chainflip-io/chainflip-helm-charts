@@ -34,3 +34,28 @@ tests:
             requests:
               cpu: 100m
               memory: 100Mi
+  - it: should give the engine a startup probe so liveness waits for registration
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            httpGet:
+              port: 5555
+              path: /health
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 120
+      - exists:
+          path: spec.template.spec.containers[0].livenessProbe
+  - it: should omit the startup probe without the healthcheck port
+    set:
+      engine.ports.healthcheck.enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
+  - it: should omit the startup probe when disabled
+    set:
+      engine.startupProbe.enabled: false
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].startupProbe
