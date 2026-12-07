@@ -1182,6 +1182,20 @@ entries:
   node:
   - apiVersion: v2
     appVersion: 1.10.0
+    created: "2026-12-07T13:58:56.680128427Z"
+    description: 'Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes '
+    digest: 31b4a15368562b99ac75af97f6f6da4dad83c4657eaa86e22254c6df8ff03a47
+    maintainers:
+    - email: dev@chainflip.io
+      name: Chainflip Labs GmbH
+      url: https://chainflip.io
+    name: node
+    type: application
+    urls:
+    - https://github.com/chainflip-io/chainflip-helm-charts/releases/download/node-0.21.3/node-0.21.3.tgz
+    version: 0.21.3
+  - apiVersion: v2
+    appVersion: 1.10.0
     created: "2026-12-03T11:23:03.011311687Z"
     description: 'Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes '
     digest: 4eae0d4f7ebf46bdc94254dbb696141b466023d14f2800ffa1fc70fabaf1681e
@@ -2104,4 +2118,4 @@ entries:
     urls:
     - https://github.com/chainflip-io/chainflip-helm-charts/releases/download/node-0.1.0/node-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-03T11:23:03.011526167Z"
+generated: "2026-12-07T13:58:56.680507436Z"
