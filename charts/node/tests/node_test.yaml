@@ -2,6 +2,86 @@ suite: chainflip-node tests
 templates:
   - node-statefulset.yaml
 tests:
+  - it: should allow a shutdown grace period of 180 seconds
+    set:
+      node.terminationGracePeriodSeconds: 180
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 180
+  - it: should allow a shutdown grace period of 0 seconds
+    set:
+      node.terminationGracePeriodSeconds: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 0
+  - it: should preserve the Kubernetes default shutdown grace period when unset
+    asserts:
+      - notExists:
+          path: spec.template.spec.terminationGracePeriodSeconds
+  - it: should preserve a custom command and one configured trie cache flag
+    set:
+      node.command: [/usr/bin/perl, -e, 'exec { $ARGV[0] } @ARGV;', --, /usr/local/bin/chainflip-node]
+      node.chainData.trieCacheSize: 1073741824
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: [/usr/bin/perl, -e, 'exec { $ARGV[0] } @ARGV;', --, /usr/local/bin/chainflip-node]
+      - contains:
+          path: spec.template.spec.containers[0].args
+          content: --trie-cache-size=1073741824
+      - notContains:
+          path: spec.template.spec.containers[0].args
+          content: --trie-cache-size=0
+  - it: should render a node startup probe for slow database opening
+    set:
+      node.startupProbe:
+        tcpSocket: {port: 30333}
+        periodSeconds: 10
+        timeoutSeconds: 5
+        failureThreshold: 120
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].startupProbe
+          value:
+            tcpSocket: {port: 30333}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 120
+  - it: should keep the existing snapshot downloader by default
+    set:
+      common.role: full
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].name
+          value: download-snapshot
+      - equal:
+          path: spec.template.spec.initContainers[0].command[0]
+          value: /bin/sh
+      - notExists:
+          path: spec.template.spec.initContainers[0].env
+  - it: should use the node image and bundled trust key for verified snapshots
+    set:
+      common.role: full
+      network.chain.name: berghain
+      node.chainData.snapshot.verifySignature: true
+    asserts:
+      - equal:
+          path: spec.template.spec.initContainers[0].image
+          value: docker.io/chainfliplabs/chainflip-node:berghain
+      - equal:
+          path: spec.template.spec.initContainers[0].command[0]
+          value: bash
+      - equal:
+          path: spec.template.spec.initContainers[0].env[1]
+          value: {name: SNAPSHOT_NETWORK, value: berghain}
+      - equal:
+          path: spec.template.spec.initContainers[0].env[2].name
+          value: SNAPSHOT_KEYRING_B64
+      - matchRegex:
+          path: spec.template.spec.initContainers[0].env[2].value
+          pattern: '^[A-Za-z0-9+/]+=*$'
   - it: should template the node statefulset
     asserts:
       - isKind:

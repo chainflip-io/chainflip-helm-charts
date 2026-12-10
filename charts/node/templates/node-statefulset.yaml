@@ -37,6 +37,9 @@ spec:
       labels:
     {{- include "chainflip-node.selectorLabels" . | nindent 8 }}
     spec:
+      {{- if ne .Values.node.terminationGracePeriodSeconds nil }}
+      terminationGracePeriodSeconds: {{ .Values.node.terminationGracePeriodSeconds }}
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
       {{- toYaml . | nindent 8 }}
@@ -100,6 +103,22 @@ spec:
         {{- end }}
         {{- if and .Values.node.chainData.snapshot.enabled (eq .Values.node.chainData.type "paritydb") (ne .Values.common.role "broker") (ne .Values.common.role "lp") }}
         - name: download-snapshot
+          {{- if .Values.node.chainData.snapshot.verifySignature }}
+          image: {{ include "chainflip-node.image" . | quote }}
+          {{- include "node.containerSecurity" . | nindent 10 }}
+          env:
+            - name: DATABASE_PATH
+              value: {{ include "chainflip-node.databasePath" . | quote }}
+            - name: SNAPSHOT_NETWORK
+              value: {{ .Values.network.chain.name | quote }}
+            - name: SNAPSHOT_KEYRING_B64
+              value: {{ .Files.Get "files/snapshot-keyring.gpg" | b64enc | quote }}
+          command:
+            - bash
+            - -c
+            - |
+              {{- .Files.Get "files/verified-snapshot.sh" | nindent 14 }}
+          {{- else }}
           image: {{ .Values.common.initImage | default "alpine:3" | quote }}
           {{- include "node.containerSecurity" . | nindent 10 }}
           command:
@@ -118,6 +137,7 @@ spec:
                 wget -S -O - https://snapshots.chainflip.io/{{ .Values.network.chain.name }}/cf_chaindata_pruned_paritydb.tar.gz | tar -xzvf - -C "{{ include "chainflip-node.databasePath" . }}"
                 echo "Snapshot extraction completed!"
               fi
+          {{- end }}
           volumeMounts:
             {{- include "node.tmpMount" . | nindent 12 }}
             - name: data
@@ -204,7 +224,11 @@ spec:
           {{- include "node.containerSecurity" . | nindent 10 }}
           imagePullPolicy: {{ .Values.node.image.pullPolicy }}
           command:
+            {{- if .Values.node.command }}
+            {{- toYaml .Values.node.command | nindent 12 }}
+            {{- else }}
             - /usr/local/bin/chainflip-node
+            {{- end }}
           args:
             - --base-path={{ .Values.common.basePath }}
             - --chain={{ include "chainflip-node.chain" . }}
@@ -213,7 +237,7 @@ spec:
             {{- else }}
             - --database={{ .Values.node.chainData.type }}
             {{- end }}
-            - --trie-cache-size=0
+            - --trie-cache-size={{ .Values.node.chainData.trieCacheSize | int64 }}
             {{- range .Values.network.bootnodes }}
             - --bootnodes={{ . }}
             {{- end }}
@@ -322,6 +346,10 @@ spec:
             periodSeconds: {{ .Values.node.readinessProbe.periodSeconds }}
             timeoutSeconds: {{ .Values.node.readinessProbe.timeoutSeconds }}
             failureThreshold: {{ .Values.node.readinessProbe.failureThreshold }}
+          {{- end }}
+          {{- with .Values.node.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- if .Values.node.livenessProbe.enabled }}
           livenessProbe:

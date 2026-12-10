@@ -2,6 +2,24 @@ suite: chainflip-engine tests
 templates:
   - engine-statefulset.yaml
 tests:
+  - it: should allow a shutdown grace period of 180 seconds
+    set:
+      engine.terminationGracePeriodSeconds: 180
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 180
+  - it: should allow a shutdown grace period of 0 seconds
+    set:
+      engine.terminationGracePeriodSeconds: 0
+    asserts:
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 0
+  - it: should preserve the Kubernetes default shutdown grace period when unset
+    asserts:
+      - notExists:
+          path: spec.template.spec.terminationGracePeriodSeconds
   - it: should template the node statefulset
     asserts:
       - isKind:
