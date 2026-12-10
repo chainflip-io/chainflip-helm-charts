@@ -1,6 +1,6 @@
 # node
 
-![Version: 0.21.3](https://img.shields.io/badge/Version-0.21.3-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.10.0](https://img.shields.io/badge/AppVersion-1.10.0-informational?style=flat-square)
+![Version: 0.21.4](https://img.shields.io/badge/Version-0.21.4-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 1.10.0](https://img.shields.io/badge/AppVersion-1.10.0-informational?style=flat-square)
 
 Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 
@@ -9,6 +9,20 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | Name | Email | Url |
 | ---- | ------ | --- |
 | Chainflip Labs GmbH | <dev@chainflip.io> | <https://chainflip.io> |
+
+## Verified snapshots
+
+Set `node.chainData.snapshot.verifySignature: true` to verify the Chainflip-signed
+SHA-512 manifest and the complete archive before restoring a fresh ParityDB.
+The init container uses the node image, which must contain Bash, GNU tar/coreutils,
+curl, gpgv and flock. The verification key is bundled with the chart.
+
+Extraction checks paths and free space in one decompression pass. The database is
+published atomically after success; failed restores leave it unpublished. Allow
+space for the compressed archive plus extracted data and a 10 GiB reserve.
+Existing databases with a nonempty `paritydb/full/metadata` are preserved and skip
+bootstrap; enabling this option does not verify an existing database retrospectively.
+The option defaults to `false` to preserve the existing downloader and custom-image compatibility.
 
 ## Values
 
@@ -43,7 +57,7 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | common.keys.signingKeyFileName | string | `"signing_key_file"` | signing key file name |
 | common.podSecurityContext | object | `{"fsGroup":1000,"runAsGroup":1000,"runAsUser":1000}` | Kubernetes security context for node, engine and CLI pods. |
 | common.role | string | `"validator"` | desired role for your node; `validator`, `archive`, `full`, `broker`, `lp` |
-| engine | object | `{"affinity":{},"extraArgs":{},"extraEnv":[],"extraEnvFrom":[],"extraInitContainers":[],"fullnameOverride":"","image":{"pullPolicy":"Always","repository":"docker.io/chainfliplabs/chainflip-engine","tag":""},"keyItems":[],"livenessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"nodeSelector":{},"pdb":{"enabled":false,"minAvailable":1},"persistence":{"accessModes":["ReadWriteOnce"],"enabled":true,"existingClaim":"","size":"5Gi","storageClass":""},"ports":{"healthcheck":{"enabled":true,"hostname":"0.0.0.0","port":"5555","service":{"annotations":{},"port":5555,"type":"ClusterIP"}},"ip":{"expose":true,"port":30078,"service":{"annotations":{},"port":30078,"type":"NodePort"}},"metrics":{"enabled":false,"hostname":"0.0.0.0","port":5566,"service":{"annotations":{},"type":"ClusterIP"}}},"readinessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"replicas":1,"resources":{},"settings":{"arb":{"http_endpoint":"","ws_endpoint":""},"arb_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"btc":{"basic_auth_password":"","basic_auth_user":"","http_endpoint":""},"btc_backup":{"basic_auth_password":"","basic_auth_user":"","enabled":false,"http_endpoint":""},"dot":{"http_endpoint":"","ws_endpoint":""},"dot_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"eth":{"http_endpoint":"","ws_endpoint":""},"eth_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"existingConfigMap":"","existingSecret":"","hub":{"http_endpoint":"","ws_endpoint":""},"hub_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"node_p2p":{"allow_local_ip":false,"ip_address":""},"sol":{"http_endpoint":""},"sol_backup":{"enabled":false,"http_endpoint":""},"tron":{"http_endpoint":"","json_rpc_endpoint":""},"tron_backup":{"enabled":false,"http_endpoint":"","json_rpc_endpoint":""}},"startupProbe":{"enabled":true,"failureThreshold":120,"periodSeconds":30,"timeoutSeconds":10},"tolerations":[],"topologySpreadConstraints":[]}` | chainflip-engine configuration |
+| engine | object | `{"affinity":{},"extraArgs":{},"extraEnv":[],"extraEnvFrom":[],"extraInitContainers":[],"fullnameOverride":"","image":{"pullPolicy":"Always","repository":"docker.io/chainfliplabs/chainflip-engine","tag":""},"keyItems":[],"livenessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"nodeSelector":{},"pdb":{"enabled":false,"minAvailable":1},"persistence":{"accessModes":["ReadWriteOnce"],"enabled":true,"existingClaim":"","size":"5Gi","storageClass":""},"ports":{"healthcheck":{"enabled":true,"hostname":"0.0.0.0","port":"5555","service":{"annotations":{},"port":5555,"type":"ClusterIP"}},"ip":{"expose":true,"port":30078,"service":{"annotations":{},"port":30078,"type":"NodePort"}},"metrics":{"enabled":false,"hostname":"0.0.0.0","port":5566,"service":{"annotations":{},"type":"ClusterIP"}}},"readinessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"replicas":1,"resources":{},"settings":{"arb":{"http_endpoint":"","ws_endpoint":""},"arb_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"btc":{"basic_auth_password":"","basic_auth_user":"","http_endpoint":""},"btc_backup":{"basic_auth_password":"","basic_auth_user":"","enabled":false,"http_endpoint":""},"dot":{"http_endpoint":"","ws_endpoint":""},"dot_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"eth":{"http_endpoint":"","ws_endpoint":""},"eth_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"existingConfigMap":"","existingSecret":"","hub":{"http_endpoint":"","ws_endpoint":""},"hub_backup":{"enabled":false,"http_endpoint":"","ws_endpoint":""},"node_p2p":{"allow_local_ip":false,"ip_address":""},"sol":{"http_endpoint":""},"sol_backup":{"enabled":false,"http_endpoint":""},"tron":{"http_endpoint":"","json_rpc_endpoint":""},"tron_backup":{"enabled":false,"http_endpoint":"","json_rpc_endpoint":""}},"startupProbe":{"enabled":true,"failureThreshold":120,"periodSeconds":30,"timeoutSeconds":10},"terminationGracePeriodSeconds":null,"tolerations":[],"topologySpreadConstraints":[]}` | chainflip-engine configuration |
 | engine.affinity | object | `{}` | set pod affinity |
 | engine.extraArgs | object | `{}` | chainflip-engine extra arguments |
 | engine.extraEnv | list | `[]` | set extra environment variables |
@@ -150,6 +164,7 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | engine.startupProbe.failureThreshold | int | `120` | startup probe failure threshold (120 x 30s = 1h before a restart) |
 | engine.startupProbe.periodSeconds | int | `30` | startup probe period |
 | engine.startupProbe.timeoutSeconds | int | `10` | startup probe timeout |
+| engine.terminationGracePeriodSeconds | int | `nil` | Optional Pod shutdown grace period in seconds; null uses the Kubernetes default (30). |
 | engine.tolerations | list | `[]` | set pod tolerations |
 | engine.topologySpreadConstraints | list | `[]` | set topology spread constraints |
 | extraManifests | list | `[]` | create extra kubernetes manifests |
@@ -162,19 +177,23 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | network.chain | object | `{"chainspecUrl":"","name":"test"}` | chain settings |
 | network.chain.chainspecUrl | string | `""` | download the chainspec from a URL |
 | network.chain.name | string | `"test"` | chain name: (perseverance, berghain, etc.) |
-| node | object | `{"affinity":{},"chainData":{"pruning":{"blocks":256,"enabled":false,"state":256},"removeParitydb":false,"removeRocksdb":false,"snapshot":{"debug":false,"enabled":true,"retries":6},"type":"paritydb"},"extraArgs":["--name=\"Chainflip Node\""],"extraEnv":[],"extraEnvFrom":[],"fullnameOverride":"","image":{"pullPolicy":"Always","repository":"docker.io/chainfliplabs/chainflip-node","tag":""},"ingress":{"annotations":{},"enabled":false,"hosts":[],"ingressClassName":"","tls":[]},"keys":{"existingSecret":"","useCommonSecret":false},"legacyRpc":false,"livenessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"nodeSelector":{},"pdb":{"enabled":false,"minAvailable":1},"persistence":{"accessModes":["ReadWriteOnce"],"enabled":true,"existingClaim":"","size":"100Gi","storageClass":""},"ports":{"metrics":{"enabled":false,"expose":true,"port":9615,"service":{"annotations":{},"type":"ClusterIP"}},"p2p":{"enabled":true,"port":30333,"service":{"annotations":{},"port":30333,"type":"NodePort"}},"rpc":{"enabled":true,"expose":true,"methods":"unsafe","port":"9944","service":{"annotations":{},"port":9944,"type":"ClusterIP"}},"serviceMonitor":{"enabled":false,"interval":"","labels":{},"metricRelabelings":[],"path":"/metrics","relabelings":[],"scrapeTimeout":""}},"readinessProbe":{"enabled":true,"failureThreshold":10,"initialDelaySeconds":30,"periodSeconds":10,"successThreshold":1,"timeoutSeconds":30},"replicas":1,"resources":{},"service":{"annotations":{},"port":80,"sessionAffinity":{"enabled":false},"type":"ClusterIP"},"syncMode":"full","tolerations":[],"topologySpreadConstraints":[]}` | chainflip-node configuration |
+| node | object | `{"affinity":{},"chainData":{"pruning":{"blocks":256,"enabled":false,"state":256},"removeParitydb":false,"removeRocksdb":false,"snapshot":{"debug":false,"enabled":true,"retries":6,"verifySignature":false},"trieCacheSize":0,"type":"paritydb"},"command":[],"extraArgs":["--name=\"Chainflip Node\""],"extraEnv":[],"extraEnvFrom":[],"fullnameOverride":"","image":{"pullPolicy":"Always","repository":"docker.io/chainfliplabs/chainflip-node","tag":""},"ingress":{"annotations":{},"enabled":false,"hosts":[],"ingressClassName":"","tls":[]},"keys":{"existingSecret":"","useCommonSecret":false},"legacyRpc":false,"livenessProbe":{"enabled":true,"failureThreshold":3,"initialDelaySeconds":30,"periodSeconds":30,"successThreshold":1,"timeoutSeconds":30},"nodeSelector":{},"pdb":{"enabled":false,"minAvailable":1},"persistence":{"accessModes":["ReadWriteOnce"],"enabled":true,"existingClaim":"","size":"100Gi","storageClass":""},"ports":{"metrics":{"enabled":false,"expose":true,"port":9615,"service":{"annotations":{},"type":"ClusterIP"}},"p2p":{"enabled":true,"port":30333,"service":{"annotations":{},"port":30333,"type":"NodePort"}},"rpc":{"enabled":true,"expose":true,"methods":"unsafe","port":"9944","service":{"annotations":{},"port":9944,"type":"ClusterIP"}},"serviceMonitor":{"enabled":false,"interval":"","labels":{},"metricRelabelings":[],"path":"/metrics","relabelings":[],"scrapeTimeout":""}},"readinessProbe":{"enabled":true,"failureThreshold":10,"initialDelaySeconds":30,"periodSeconds":10,"successThreshold":1,"timeoutSeconds":30},"replicas":1,"resources":{},"service":{"annotations":{},"port":80,"sessionAffinity":{"enabled":false},"type":"ClusterIP"},"startupProbe":{},"syncMode":"full","terminationGracePeriodSeconds":null,"tolerations":[],"topologySpreadConstraints":[]}` | chainflip-node configuration |
 | node.affinity | object | `{}` | set pod affinity |
-| node.chainData | object | `{"pruning":{"blocks":256,"enabled":false,"state":256},"removeParitydb":false,"removeRocksdb":false,"snapshot":{"debug":false,"enabled":true,"retries":6},"type":"paritydb"}` | chainflip-node database settings |
+| node.command | list | `[]` | Optional container command override; arguments remain generated by the chart. |
+| node.startupProbe | object | `{}` | Optional Kubernetes startupProbe, evaluated before liveness and readiness probes. |
+| node.chainData | object | `{"pruning":{"blocks":256,"enabled":false,"state":256},"removeParitydb":false,"removeRocksdb":false,"snapshot":{"debug":false,"enabled":true,"retries":6,"verifySignature":false},"trieCacheSize":0,"type":"paritydb"}` | chainflip-node database settings |
 | node.chainData.pruning | object | `{"blocks":256,"enabled":false,"state":256}` | pruning settings |
 | node.chainData.pruning.blocks | int | `256` | blocks pruning depth |
 | node.chainData.pruning.enabled | bool | `false` | enable pruning |
 | node.chainData.pruning.state | int | `256` | state pruning depth |
 | node.chainData.removeParitydb | bool | `false` | enable paritydb removal WARNING: This will remove the paritydb (../paritydb) directory, use with caution! NOTE: You probably want to disable this after use. |
 | node.chainData.removeRocksdb | bool | `false` | enable rocksdb removal WARNING: This will remove the rocksdb (../db) directory, use with caution! NOTE: This will cleanup disk space after migrating to paritydb |
-| node.chainData.snapshot | object | `{"debug":false,"enabled":true,"retries":6}` | snapshot init configuration |
+| node.chainData.snapshot | object | `{"debug":false,"enabled":true,"retries":6,"verifySignature":false}` | snapshot init configuration |
 | node.chainData.snapshot.debug | bool | `false` | snapshot download debug |
 | node.chainData.snapshot.enabled | bool | `true` | enable snapshot download on init |
 | node.chainData.snapshot.retries | int | `6` | snapshot download retries |
+| node.chainData.snapshot.verifySignature | bool | `false` | Verify the signed SHA-512 manifest and restore atomically using the node image. Requires Bash, GNU tar/coreutils, curl, gpgv and flock; existing databases are preserved. |
+| node.chainData.trieCacheSize | int | `0` | Trie cache size in bytes; 0 preserves the disabled-cache default. |
 | node.chainData.type | string | `"paritydb"` | database type (rocksdb, paritydb, auto, paritydb-experimental) |
 | node.extraArgs | list | `["--name=\"Chainflip Node\""]` | chainflip-node extra arguments |
 | node.extraEnv | list | `[]` | set extra environment variables |
@@ -244,6 +263,7 @@ Deploy a Chainflip Validator, Archive, Broker or LP node on Kubernetes
 | node.service.port | int | `80` | chainflip-node service port |
 | node.service.sessionAffinity | object | `{"enabled":false}` | Session affinity |
 | node.service.type | string | `"ClusterIP"` | chainflip-node service type |
+| node.terminationGracePeriodSeconds | int | `nil` | Optional Pod shutdown grace period in seconds; null uses the Kubernetes default (30). |
 | node.tolerations | list | `[]` | set pod tolerations |
 | node.topologySpreadConstraints | list | `[]` | set topology spread constraints |
 

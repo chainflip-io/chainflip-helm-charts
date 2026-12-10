@@ -44,7 +44,8 @@ jobs:
 
       - name: Test charts
         run: |
-          helm unittest ./charts/* 
+          helm unittest ./charts/*
+          bash ./charts/node/tests/verified-snapshot.sh
 
   check_version:
     runs-on: ubuntu-latest
