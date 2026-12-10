@@ -2,6 +2,17 @@ suite: chainflip-engine tests
 templates:
   - engine-statefulset.yaml
 tests:
+  - it: should preserve a custom engine command and generated arguments
+    set:
+      engine.command: [/custom/engine-wrapper, /usr/local/bin/chainflip-engine]
+      common.basePath: /custom/config
+    asserts:
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: [/custom/engine-wrapper, /usr/local/bin/chainflip-engine]
+      - equal:
+          path: spec.template.spec.containers[0].args
+          value: [--config-root=/custom/config]
   - it: should allow a shutdown grace period of 180 seconds
     set:
       engine.terminationGracePeriodSeconds: 180
@@ -24,6 +35,9 @@ tests:
     asserts:
       - isKind:
           of: StatefulSet
+      - equal:
+          path: spec.template.spec.containers[0].command
+          value: [/usr/local/bin/chainflip-engine]
       - equal:
           path: spec.template.spec.containers[0].image
           value: docker.io/chainfliplabs/chainflip-engine:test

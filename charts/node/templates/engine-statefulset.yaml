@@ -58,7 +58,11 @@ spec:
           {{- include "node.containerSecurity" . | nindent 10 }}
           imagePullPolicy: {{ .Values.engine.image.pullPolicy }}
           command:
+            {{- if .Values.engine.command }}
+            {{- toYaml .Values.engine.command | nindent 12 }}
+            {{- else }}
             - /usr/local/bin/chainflip-engine
+            {{- end }}
           args:
             - --config-root={{ .Values.common.basePath }}
           {{- with .Values.engine.extraArgs }}
